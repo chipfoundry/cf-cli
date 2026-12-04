@@ -37,6 +37,7 @@ PRECHECK_CHECKS: tuple[PrecheckCheck, ...] = (
     PrecheckCheck("illegal_cellname_check", "Illegal Cellname", False),
     PrecheckCheck("lvs", "LVS", False),
     PrecheckCheck("oeb", "OEB", False),
+    PrecheckCheck("rom_image_check", "ROM Image", False),
 )
 
 PRECHECK_CHECK_REFS: frozenset[str] = frozenset(c.ref for c in PRECHECK_CHECKS)
