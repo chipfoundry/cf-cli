@@ -7,7 +7,7 @@ import pytest
 from click.testing import CliRunner
 
 from chipfoundry_cli import main as cli_main
-from chipfoundry_cli.main import _refuse_rom_images, main
+from chipfoundry_cli.main import main
 from chipfoundry_cli.utils import collect_project_files, collect_rom_images
 
 
@@ -82,30 +82,38 @@ def test_collect_project_files_without_roms_is_unchanged(tmp_path):
     ]
 
 
-# --- https and remote refuse rather than drop images ---------------------
+# --- HTTPS and remote carry the images -----------------------------------
 
 
-def test_refuse_is_a_no_op_without_images(tmp_path):
-    _design(tmp_path)
-    _refuse_rom_images(str(tmp_path), "--https")
-    _refuse_rom_images(str(tmp_path), "--remote")
+def test_https_candidates_include_rom_images(tmp_path):
+    from chipfoundry_cli.main import _collect_push_candidates
+
+    _design(tmp_path, ["CF_ROM_SYNC.rom", "CF_ROM_SYNC.rom.sha256", "CF_ROM_SYNC__boot.rom"])
+    candidates = _collect_push_candidates(tmp_path)
+
+    rels = {rel: kind for rel, _, _, kind in candidates}
+    assert rels["gds/user_project_wrapper.gds"] == "wrapper"
+    assert rels["rom/CF_ROM_SYNC.rom"] == "rom"
+    assert rels["rom/CF_ROM_SYNC.rom.sha256"] == "rom"
+    assert rels["rom/CF_ROM_SYNC__boot.rom"] == "rom"
 
 
-@pytest.mark.parametrize("mode", ["--https", "--remote"])
-def test_refuse_aborts_with_images(tmp_path, mode):
-    _design(tmp_path, ["CF_ROM_SYNC.rom"])
-    with pytest.raises(click.Abort):
-        _refuse_rom_images(str(tmp_path), mode)
+def test_https_candidates_include_rom_images_on_padframe_projects(tmp_path):
+    from chipfoundry_cli.main import _collect_push_candidates
+
+    _write(tmp_path / "gds" / "openframe_project_wrapper.gds", b"gds")
+    _write(tmp_path / "rom" / "CF_ROM_SYNC.rom", b"00\n")
+    rels = {rel for rel, _, _, _ in _collect_push_candidates(tmp_path)}
+    assert "rom/CF_ROM_SYNC.rom" in rels
 
 
-def test_https_push_refuses_before_touching_the_platform(tmp_path):
-    _design(tmp_path, ["CF_ROM_SYNC.rom"])
-    (tmp_path / ".cf").mkdir()
-    (tmp_path / ".cf" / "project.json").write_text(json.dumps({"project": {"platform_project_id": "p1"}}))
-    result = CliRunner().invoke(main, ["push", "--https", "--project-root", str(tmp_path)])
-    assert result.exit_code != 0
-    assert "does not send them yet" in result.output
-    assert "rom/CF_ROM_SYNC.rom" in result.output
+def test_remote_clean_check_covers_rom_images(tmp_path):
+    from chipfoundry_cli.remote_precheck_git import _push_critical_paths
+
+    _design(tmp_path, ["CF_ROM_SYNC.rom", "CF_ROM_SYNC__boot.rom.sha256"])
+    critical = _push_critical_paths(tmp_path, tmp_path / ".cf" / "project.json")
+    assert "rom/CF_ROM_SYNC.rom" in critical
+    assert "rom/CF_ROM_SYNC__boot.rom.sha256" in critical
 
 
 # --- SFTP upload ---------------------------------------------------------

@@ -623,7 +623,7 @@ cf push [OPTIONS]
 - `--remote`: HTTPS-only upload via the ChipFoundry GitHub App (no SFTP). Use this when port 22 is blocked by your corporate firewall.
 - `--https`: HTTPS-only direct upload to AWS S3 (no SFTP, no GitHub). Use this when both SFTP and GitHub are blocked by your corporate firewall.
 
-> `--remote` and `--https` do not send `rom/` images yet. With a ROM image in the project they stop with an error rather than upload a design without its images; use the default SFTP push.
+> `--https` uploads `rom/` images with the design. `--remote` builds from the commit on GitHub, so commit and push the images first; `cf push --remote` stops when a ROM image is untracked, modified, or deleted.
 
 **SFTP mode (default):**
 1. Verifies the project is linked to the platform and you are logged in

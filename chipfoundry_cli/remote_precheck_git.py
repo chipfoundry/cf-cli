@@ -325,6 +325,12 @@ def _push_critical_paths(repo: Path, project_json: Path) -> Set[str]:
     if _path_tracked_in_git(repo, CF_PROJECT_JSON_REL):
         out.add(CF_PROJECT_JSON_REL)
 
+    # ROM images travel with the commit on --remote. Every ROM file on disk
+    # must be committed and clean, like the wrapper.
+    from chipfoundry_cli.utils import collect_rom_images
+
+    out.update(collect_rom_images(str(repo)).keys())
+
     return out
 
 
