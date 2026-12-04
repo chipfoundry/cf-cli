@@ -35,6 +35,7 @@ PRECHECK_CHECKS: tuple[PrecheckCheck, ...] = (
     PrecheckCheck("klayout_zeroarea", "Klayout ZeroArea", False),
     PrecheckCheck("spike_check", "Spike Check", False),
     PrecheckCheck("illegal_cellname_check", "Illegal Cellname", False),
+    PrecheckCheck("openram_sram_check", "OpenRAM SRAM", False),
     PrecheckCheck("lvs", "LVS", False),
     PrecheckCheck("oeb", "OEB", False),
 )
