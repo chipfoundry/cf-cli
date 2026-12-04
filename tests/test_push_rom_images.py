@@ -98,7 +98,10 @@ def test_refuse_aborts_with_images(tmp_path, mode):
         _refuse_rom_images(str(tmp_path), mode)
 
 
-def test_https_push_refuses_before_touching_the_platform(tmp_path):
+def test_https_push_refuses_before_touching_the_platform(tmp_path, monkeypatch):
+    # Login is checked before the refusal. Stub it so the test does not depend
+    # on the developer's ~/.cf config (CI has no login).
+    monkeypatch.setattr(cli_main, "load_user_config", lambda: {"api_key": "k"})
     _design(tmp_path, ["CF_ROM_SYNC.rom"])
     (tmp_path / ".cf").mkdir()
     (tmp_path / ".cf" / "project.json").write_text(json.dumps({"project": {"platform_project_id": "p1"}}))
