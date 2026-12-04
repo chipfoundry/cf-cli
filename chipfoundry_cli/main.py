@@ -10,7 +10,7 @@ from chipfoundry_cli.remote_precheck_git import (
 )
 from chipfoundry_cli.version_check import maybe_warn_outdated
 from chipfoundry_cli.utils import (
-    collect_project_files, ensure_cf_directory, update_or_create_project_json,
+    collect_project_files, collect_rom_images, ensure_cf_directory, update_or_create_project_json,
     sftp_connect, upload_with_progress, sftp_ensure_dirs, sftp_download_recursive,
     get_config_path, load_user_config, save_user_config, GDS_TYPE_MAP,
     open_html_in_browser, download_with_progress, update_repo_files,
@@ -1598,6 +1598,26 @@ def gpio_config(project_root, view):
             console.print(f"[red]Error updating user_defines.v: {e}[/red]")
 
 
+def _refuse_rom_images(project_root: str, mode: str) -> None:
+    """Stop a push mode that cannot send ROM images yet, rather than drop them.
+
+    ``--https`` and ``--remote`` upload only the wrapper GDS and user_defines.v
+    on the backend, so a project with ``rom/*.rom`` would arrive without its
+    images. The default SFTP push sends them.
+    """
+    images = collect_rom_images(project_root)
+    if not images:
+        return
+    console.print(
+        f"[red]This project has ROM images in rom/ ({', '.join(sorted(images))}).[/red]"
+    )
+    console.print(
+        f"[red]`cf push {mode}` does not send them yet, so the transfer would be missing "
+        "its images. Use `cf push` (SFTP), which sends rom/ with the design.[/red]"
+    )
+    raise click.Abort()
+
+
 def _push_remote(project_root: Optional[str], project_name: Optional[str], dry_run: bool, submit: bool) -> None:
     """Push project files to the platform via the ChipFoundry GitHub App (HTTPS only).
 
@@ -1640,6 +1660,7 @@ def _push_remote(project_root: Optional[str], project_name: Optional[str], dry_r
         console.print("[red]Not logged in.[/red] Run [bold]cf login[/bold] before using --remote.")
         raise click.Abort()
 
+    _refuse_rom_images(project_root, "--remote")
     try:
         head_sha, remote_ref = verify_push_repo(Path(project_root))
     except RemotePushGitError as e:
@@ -1862,6 +1883,7 @@ def _push_https(project_root: Optional[str], project_name: Optional[str], dry_ru
         console.print("[red]Not logged in.[/red] Run [bold]cf login[/bold] before using --https.")
         raise click.Abort()
 
+    _refuse_rom_images(project_root, "--https")
     try:
         candidates = _collect_push_candidates(Path(project_root))
     except FileNotFoundError as e:
@@ -2189,6 +2211,11 @@ def push(project_root, sftp_host, sftp_username, sftp_key, project_id, project_n
     for gds_key, local_path in collected.items():
         if gds_key.startswith("gds/"):
             upload_map[gds_key] = local_path
+
+    # ROM images programmed into the design at transfer (rom/*.rom and sidecars)
+    for rom_key, local_path in collected.items():
+        if rom_key.startswith("rom/"):
+            upload_map[rom_key] = local_path
     
     if dry_run:
         console.print("[bold]Files to upload:[/bold]")
