@@ -140,6 +140,34 @@ def get_head_commit_sha(project_root: str) -> Optional[str]:
     sha = (r.stdout or "").strip()
     return sha if re.fullmatch(r"[0-9a-f]{40}", sha) else None
 
+ROM_IMAGE_DIR = "rom"
+
+
+def collect_rom_images(project_root: str) -> Dict[str, str]:
+    """
+    Return the ROM image files the tapeout flow programs into the design.
+
+    These are the top-level ``rom/*.rom`` files (one per programmable
+    instance, e.g. ``rom/CF_ROM_SYNC__boot.rom``) and their ``.sha256``
+    sidecars. Other files under ``rom/`` are not pushed. A mis-named image
+    is still pushed, so the platform can report it as unused rather than
+    the user losing it silently.
+
+    Returns {project-relative path: absolute path}, sorted by path.
+    """
+    rom_dir = Path(project_root) / ROM_IMAGE_DIR
+    if not rom_dir.is_dir():
+        return {}
+    found: Dict[str, str] = {}
+    for path in sorted(rom_dir.iterdir()):
+        if not path.is_file():
+            continue
+        name = path.name
+        if name.endswith(".rom") or name.endswith(".rom.sha256"):
+            found[f"{ROM_IMAGE_DIR}/{name}"] = str(path)
+    return found
+
+
 def collect_project_files(project_root: str) -> Dict[str, Optional[str]]:
     """
     Collect required project files from the given project_root.
@@ -228,6 +256,7 @@ def collect_project_files(project_root: str) -> Dict[str, Optional[str]]:
     else:
         raise FileNotFoundError(f"No GDS directory found at {gds_dir}. Expected one of: {list(GDS_TYPE_MAP.keys())}")
 
+    collected.update(collect_rom_images(str(project_root)))
     return collected
 
 def ensure_cf_directory(target_dir: str):
